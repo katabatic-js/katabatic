@@ -1,0 +1,56 @@
+# @katabatic/signals
+
+> Lightweight, proxy-based reactive signal library for JavaScript built on `EventTarget` with microtask-batched effects.
+
+## Installation & Imports
+- Install: `npm install @katabatic/signals`
+- Exports: `import { signal, effect, compute, boundary, untracked, Signal, SignalEvent } from '@katabatic/signals'`
+
+## Core API & Usage
+
+### `signal(objectOrArray)`
+- Wraps plain objects and arrays in a deep reactive `Proxy`.
+- **Important:** Primitives (`number`, `string`, `boolean`) are returned untouched and are NOT reactive on their own. Always wrap primitive values in an object (e.g., `const count = signal({ value: 0 })`).
+- Nested objects and array mutations (`push`, `pop`, index assignment) are tracked automatically:
+
+    const state = signal({ user: { name: 'Alice' }, tags: ['admin'] })
+    state.user.name = 'Bob'
+    state.tags.push('editor')
+
+### `effect(fn)`
+- Runs `fn` immediately to track accessed signal properties, then re-runs asynchronously on a microtask whenever those dependencies change.
+- May return a cleanup function that runs before the next execution or disposal.
+
+    const count = signal({ value: 0 })
+    effect(() => {
+      console.log(count.value)
+      return () => { /* optional cleanup */ }
+    })
+
+### `compute(fn)`
+- Creates a derived getter function that recalculates when tracked dependencies change.
+- Downstream effects reading the computed getter only re-run if the returned value actually changed.
+
+    const doubled = compute(() => count.value * 2)
+    console.log(doubled()) // Read by calling as a function
+
+### Tracking Control (`boundary` & `untracked`)
+- `boundary(fn)`: Creates an isolation scope so signal reads inside `fn` are not tracked by an outer `effect`.
+- `untracked(fn)`: Executes `fn` and returns its result without registering any dependencies in the current tracking context.
+
+### Class-Based Signals (`Signal`)
+- Extend `Signal` (which extends `EventTarget`) for custom reactive classes.
+- Use `static observedProperties = ['propName']` for automatic property tracking, or manually call `this.trackEvent('eventName')` in getters and `this.dispatchEvent(new SignalEvent('eventName'))` in setters:
+
+    class Counter extends Signal {
+      static observedProperties = ['value']
+      constructor() {
+        super()
+        this.value = 0
+      }
+    }
+
+## Common Mistakes to Avoid
+- Do NOT pass primitives to `signal(0)`—always pass an object (`signal({ value: 0 })`) or array (`signal([])`).
+- Do NOT access `.value` on `compute()` results—`compute()` returns a getter function (`doubled()`), whereas `signal({ value: 0 })` is a plain proxied object (`count.value`).
+- Do NOT expect synchronous DOM/console side effects immediately on the next line after mutating a signal—effects are batched asynchronously via microtasks.

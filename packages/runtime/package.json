@@ -8,7 +8,7 @@
     "url": "git+https://github.com/katabatic-js/katabatic.git",
     "directory": "packages/runtime"
   },
-  "files": ["/src"],
+  "files": ["src"],
   "exports": {
     ".": {
       "import": "./src/index.js"

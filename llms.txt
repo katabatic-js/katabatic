@@ -1,0 +1,50 @@
+# Katabatic
+
+> Compiler that transforms `.ktb` HTML modules into native Web Components (`HTMLElement` subclasses) powered by `@katabatic/runtime`.
+
+## Related Specifications
+- [@katabatic/signals](https://github.com/katabatic-js/katabatic/tree/master/packages/signals) (or `node_modules/@katabatic/signals/llms.txt`): Proxy-based reactive signals library used for external shared state (`signal`, `compute`, `effect`, `Signal`).
+
+## Setup & Vite Configuration
+- Install dev tools (`vite`, `vite-plugin-katabatic`) and runtime (`@katabatic/runtime`).
+- Register the plugin inside `vite.config.js` via `plugins: [katabatic()]`.
+- Import `.ktb` files directly from `index.html` (`<script type="module" src="/src/my-app.ktb"></script>`), from JS entry modules, or inside other `.ktb` scripts.
+
+## Component Structure (`.ktb`)
+Each module combines an ES `<script type="module">` block with a `<template>` block (containing HTML and optional `<style>`):
+
+    <script type="module">
+      export class LikeButton extends HTMLElement {
+        likes = 0
+        add() { this.likes++ }
+      }
+      customElements.define('like-button', LikeButton)
+    </script>
+
+    <template>
+      <button onclick="{add()}">Likes: {likes}</button>
+      <style>button { cursor: pointer; }</style>
+    </template>
+
+## Core Rules for AI Code Generation
+- **Native Custom Elements:** Components must extend `HTMLElement` directly. Standard lifecycle methods (`constructor`, `connectedCallback`, `disconnectedCallback`, `attributeChangedCallback`) work normally.
+- **Component Reactivity:** Public class fields on the `HTMLElement` subclass are automatically compiled into reactive signals. Mutate them directly (`this.likes++`)—do not wrap component fields manually.
+- **External State:** External signals or `compute()` getters imported from `.js` modules (built with `@katabatic/signals`) are tracked automatically when read inside template expressions.
+- **Reactive Attributes (`getAttribute`):** Calling `getAttribute('attr-name')` inside template expressions is reactive and automatically updates the DOM when the element's HTML attribute changes.
+- **Component Tag Matching:** Calling `customElements.define()` is optional when a component is only imported inside another `.ktb` file. However, the imported filename (minus `.ktb`) must match the tag used in the parent template (e.g., `import './nav-item.ktb'` -> `<nav-item>`).
+- **Light DOM by Default:** Template markup renders into the element's regular Light DOM children unless `shadowRootMode="open"` is set on `<template>`.
+- **Scoped Styles:** `<style>` rules inside `<template>` are automatically scoped to that component. Use `:host` to style the custom element wrapper itself.
+
+## Template Syntax
+- **Expressions & Attributes:** Embed JS expressions inside single braces (`{expr}`) for text nodes and attributes (`<input value="{query}">`, `<p>{getAttribute('label')}</p>`).
+- **DOM Events:** Bind native listeners with `on<event>="{handler()}"` (e.g., `onclick="{save()}"`).
+- **Conditionals:** `{#if cond} ... {:else if other} ... {:else} ... {/if}`.
+- **Loops:** `{#each list as entry} ... {/each}` or keyed `{#each list as entry (entry.id)} ... {/each}`.
+- **Element Bindings (`:use`):** Attach reusable behavior via `:use="{fn(opts)}"`. The function receives `(element, options)` and can return an object with reactive properties (`:prop="{val}"`), `EventTarget` listeners (`:on<event>="{fn}"`), and a `dispose()` cleanup method.
+- **Web Animations:** Trigger WAAPI animations returning an `Animation` object using `:in="{anim()}"`, `:out="{anim()}"`, or `:animate="{anim()}"`.
+
+## Common Mistakes to Avoid
+- Do NOT claim there is no runtime; `@katabatic/runtime` must be installed as a project dependency.
+- Do NOT use Svelte runes (`$state`), React hooks, or Lit `html` tagged templates.
+- Do NOT mismatch imported component filenames and template tag names.
+- Do NOT attach Shadow DOM manually via `this.attachShadow()` unless required; use `<template shadowRootMode="open">` instead.

@@ -9,8 +9,9 @@
         "directory": "packages/signals"
     },
     "files": [
-        "/src",
-        "/types"
+        "src",
+        "types",
+        "llms.txt"
     ],
     "exports": {
         ".": {
