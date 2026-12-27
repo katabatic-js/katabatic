@@ -1,10 +1,12 @@
 {
-  "include": ["src/**/*"],
   "compilerOptions": {
     "allowJs": true,
     "declaration": true,
     "emitDeclarationOnly": true,
     "outDir": "types",
-    "declarationMap": true
-  }
+    "rootDir": "./src",
+    "declarationMap": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"]
 }
