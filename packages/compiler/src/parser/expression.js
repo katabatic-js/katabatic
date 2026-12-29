@@ -8,13 +8,15 @@ import { TokenTypes } from './tokentype.js'
  * @returns
  */
 export function parseExpressionTag(p) {
+    const start = p.pos
+
     p.expectToken([TokenTypes.braceL])
     p.skipWhitespaces()
     const expression = parseExpression(p)
     p.skipWhitespaces()
     p.expectToken([TokenTypes.braceR])
 
-    return { type: 'ExpressionTag', expression }
+    return p.node({ type: 'ExpressionTag', expression }, start)
 }
 
 /**
@@ -23,13 +25,15 @@ export function parseExpressionTag(p) {
  * @returns
  */
 export function parseQuotedExpressionTag(p) {
+    const start = p.pos
+
     p.expectToken([TokenTypes.quoteBraceL])
     p.skipWhitespaces()
     const expression = parseExpression(p)
     p.skipWhitespaces()
     p.expectToken([TokenTypes.braceRQuote])
 
-    return { type: 'ExpressionTag', expression }
+    return p.node({ type: 'ExpressionTag', expression }, start)
 }
 
 /**
@@ -38,13 +42,15 @@ export function parseQuotedExpressionTag(p) {
  * @returns
  */
 export function parseDoubleQuotedExpressionTag(p) {
+    const start = p.pos
+
     p.expectToken([TokenTypes.doubleQuoteBraceL])
     p.skipWhitespaces()
     const expression = parseExpression(p)
     p.skipWhitespaces()
     p.expectToken([TokenTypes.braceRDoubleQuote])
 
-    return { type: 'ExpressionTag', expression }
+    return p.node({ type: 'ExpressionTag', expression }, start)
 }
 
 /**
@@ -52,8 +58,18 @@ export function parseDoubleQuotedExpressionTag(p) {
  * @param {Parser} p
  * @returns
  */
-function parseExpression(p) {
-    const node = parseExpressionAt(p.input, p.pos, { ecmaVersion: 'latest' })
-    p.pos = node.end
-    return node
+export function parseExpression(p) {
+    try {
+        const node = parseExpressionAt(p.input, p.pos, {
+            ecmaVersion: 'latest',
+            locations: true
+        })
+        p.advanceTo(node.end)
+        return node
+    } catch (error) {
+        if (typeof error.pos === 'number') {
+            error.frame = p.frame(error.pos)
+        }
+        throw error
+    }
 }

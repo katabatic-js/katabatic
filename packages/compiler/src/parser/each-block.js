@@ -1,5 +1,5 @@
-import { parseExpressionAt } from 'acorn'
 import { parseFragment } from './element.js'
+import { parseExpression } from './expression.js'
 import { Parser } from './parser.js'
 import { TokenTypes } from './tokentype.js'
 
@@ -20,7 +20,7 @@ export function parseEachBlock(p) {
     p.skipWhitespaces()
     p.expectToken([TokenTypes.name])
     const as = p.value
-    if (as !== 'as') throw new Error('expected token as')
+    if (as !== 'as') p.raise(`Expected keyword as, found ${as}`, p.start)
 
     p.skipWhitespaces()
     const context = parseIdentifier(p)
@@ -39,28 +39,18 @@ export function parseEachBlock(p) {
 
     p.expectToken([TokenTypes.braceLSlash])
     p.expectToken([TokenTypes.name])
-    const blockNameClose = p.value
+    const closeNameToken = p.token()
     p.skipWhitespaces()
     p.expectToken([TokenTypes.braceR])
 
-    if (blockNameClose !== name) {
-        throw new Error(
-            `wrong closing block ${blockNameClose} at position ${p.pos}, expected ${name}`
+    if (name !== closeNameToken.value) {
+        p.raise(
+            `Expected closing block {/${name}}, found {/${closeNameToken.value}}`,
+            closeNameToken
         )
     }
 
-    return { type: 'EachBlock', expression, context, key, body, start, end: p.pos }
-}
-
-/**
- *
- * @param {Parser} p
- * @returns
- */
-function parseExpression(p) {
-    const node = parseExpressionAt(p.input, p.pos, { ecmaVersion: 'latest' })
-    p.pos = node.end
-    return node
+    return p.node({ type: 'EachBlock', expression, context, key, body }, start)
 }
 
 /**
@@ -73,5 +63,5 @@ function parseIdentifier(p) {
     p.expectToken([TokenTypes.name])
     const name = p.value
 
-    return { type: 'Identifier', name, start, end: p.pos }
+    return p.node({ type: 'Identifier', name }, start)
 }

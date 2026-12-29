@@ -24,7 +24,10 @@ export function parseRoot(p) {
                 template = parseTemplate(p)
                 break
             default:
-                throw new Error(`unexpected html tag ${nameToken.value} at position ${p.pos}`)
+                p.raise(
+                    `Unexpected top-level tag <${nameToken?.value ?? ''}>, expected <script> or <template>`,
+                    nameToken
+                )
         }
         p.skipWhitespaces()
     }

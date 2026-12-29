@@ -47,12 +47,11 @@ function parseAttribute(p) {
                 value = [parseDoubleQuotedText(p)]
                 break
             default:
-                p.raiseUnexpectedToken()
-                break
+                p.raise(`Expected quoted attribute value ("..." or '...'), found ${p.input[p.pos]}`)
         }
-        return { type: 'Attribute', name, value, start, end: p.pos }
+        return p.node({ type: 'Attribute', name, value }, start)
     }
-    return { type: 'Attribute', name, value: [], start, end: p.pos }
+    return p.node({ type: 'Attribute', name, value: [] }, start)
 }
 
 /**
@@ -67,7 +66,7 @@ function parseQuotedText(p) {
     const data = p.value
     p.expectToken([TokenTypes.quote])
 
-    return { type: 'Text', start, end: p.end, data }
+    return p.node({ type: 'Text', data }, start)
 }
 
 /**
@@ -82,5 +81,5 @@ function parseDoubleQuotedText(p) {
     const data = p.value
     p.expectToken([TokenTypes.doubleQuote])
 
-    return { type: 'Text', start, end: p.end, data }
+    return p.node({ type: 'Text', data }, start)
 }

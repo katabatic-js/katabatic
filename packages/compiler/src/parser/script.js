@@ -1,7 +1,8 @@
-import { parse as parseJS } from 'acorn'
+import { Parser as AcornParser } from 'acorn'
 import { TokenTypes } from './tokentype.js'
 import { Parser } from './parser.js'
 import { parseAttributes } from './attributes.js'
+
 /** @import {Program} from 'acorn' */
 
 /**
@@ -21,13 +22,14 @@ export function parseScript(p) {
 
     p.expectToken([TokenTypes.lteSlash])
     p.expectToken([TokenTypes.name])
-    const tagNameClose = p.value
+    const closeNameToken = p.token()
     p.skipWhitespaces()
     p.expectToken([TokenTypes.gte])
 
-    if (name !== tagNameClose) throw new Error('wrong closing tag')
-
-    return { type: 'Script', content, start, end: p.pos }
+    if (name !== closeNameToken.value) {
+        p.raise(`Expected closing tag </${name}>, found </${closeNameToken.value}>`, closeNameToken)
+    }
+    return p.node({ type: 'Script', content }, start)
 }
 
 /**
@@ -37,8 +39,23 @@ export function parseScript(p) {
  */
 function parseProgram(p) {
     const start = p.pos
-    skipCode(p)
-    return parseJS(p.input.slice(start, p.pos), { ecmaVersion: 'latest', sourceType: 'module' })
+    const code = skipCode(p)
+
+    if (code) {
+        try {
+            const parser = new AcornParser(
+                { ecmaVersion: 'latest', sourceType: 'module', locations: true },
+                code,
+                start
+            )
+            return parser.parse()
+        } catch (error) {
+            if (typeof error.pos === 'number') {
+                error.frame = p.frame(error.pos)
+            }
+            throw error
+        }
+    }
 }
 
 /**
@@ -47,13 +64,15 @@ function parseProgram(p) {
  */
 function skipCode(p) {
     while (p.pos < p.input.length) {
+        const code = p.input.charCodeAt(p.pos)
         if (
-            p.input.charCodeAt(p.pos) === 60 &&
+            code === 60 &&
             p.input.charCodeAt(p.pos + 1) === 47 &&
             p.input.substring(p.pos + 2, p.pos + 8) === 'script'
         ) {
-            break
+            return p.input.slice(0, p.pos)
         }
         p.pos++
+        p.scanNewline(code)
     }
 }

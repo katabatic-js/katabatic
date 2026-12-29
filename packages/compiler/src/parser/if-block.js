@@ -1,5 +1,6 @@
-import { parseExpressionAt } from 'acorn'
+
 import { parseFragment } from './element.js'
+import { parseExpression } from './expression.js'
 import { Parser } from './parser.js'
 import { TokenTypes } from './tokentype.js'
 
@@ -39,35 +40,28 @@ export function parseIfBlock(p, elseif = false) {
 
         alternate = parseFragment(p)
     } else if (punctToken) {
-        throw new Error(`unknown block ${nameToken1?.value}`)
+        p.raise(
+            `Expected alternate block ({:else} or {:else if}}), found {:${nameToken1?.value ?? ''}}`,
+            nameToken1
+        )
     }
 
     if (!elseif) {
         p.expectToken([TokenTypes.braceLSlash])
         p.expectToken([TokenTypes.name])
-        const blockNameClose = p.value
+        const closeNameToken = p.token()
         p.skipWhitespaces()
         p.expectToken([TokenTypes.braceR])
 
-        if (blockNameClose !== name) {
-            throw new Error(
-                `wrong closing block ${blockNameClose} at position ${p.pos}, expected ${name}`
+        if (name !== closeNameToken.value) {
+            p.raise(
+                `Expected closing block {/${name}}, found {/${closeNameToken.value}}`,
+                closeNameToken
             )
         }
     }
 
-    return { type: 'IfBlock', elseif, test, consequent, alternate, start, end: p.pos }
-}
-
-/**
- *
- * @param {Parser} p
- * @returns
- */
-function parseExpression(p) {
-    const node = parseExpressionAt(p.input, p.pos, { ecmaVersion: 'latest' })
-    p.pos = node.end
-    return node
+    return p.node({ type: 'IfBlock', elseif, test, consequent, alternate }, start)
 }
 
 function fragment(nodes) {

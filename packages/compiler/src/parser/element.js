@@ -26,19 +26,20 @@ export function parseElement(p) {
 
         p.expectToken([TokenTypes.lteSlash])
         p.expectToken([TokenTypes.name])
-        const tagNameClose = p.value
+        const closeNameToken = p.token()
         p.skipWhitespaces()
         p.expectToken([TokenTypes.gte])
 
-        if (tagNameClose !== name) {
-            throw new Error(
-                `wrong closing tag ${tagNameClose} at position ${p.pos}, expected ${name}`
+        if (name !== closeNameToken.value) {
+            p.raise(
+                `Expected closing tag </${name}>, found </${closeNameToken.value}>`,
+                closeNameToken
             )
         }
 
-        return { type, name, attributes, fragment, start, end: p.pos }
+        return p.node({ type, name, attributes, fragment }, start)
     }
-    return { type, name, attributes, fragment: { type: 'Fragment', nodes: [] }, start, end: p.pos }
+    return p.node({ type, name, attributes, fragment: { type: 'Fragment', nodes: [] } }, start)
 }
 
 /**
@@ -53,7 +54,7 @@ export function parseComment(p) {
     const data = p.value
     p.expectToken([TokenTypes.hyph2Gte])
 
-    return { type: 'Comment', data, start, end: p.pos }
+    return p.node({ type: 'Comment', data }, start)
 }
 
 /**
@@ -62,6 +63,7 @@ export function parseComment(p) {
  * @returns
  */
 export function parseFragment(p, allowScript = false, allowStyle = false) {
+    const start = p.pos
     const nodes = []
 
     p.skipWhitespaces()
@@ -77,13 +79,13 @@ export function parseFragment(p, allowScript = false, allowStyle = false) {
         switch (punctToken?.type) {
             case TokenTypes.lte:
                 if (nameToken?.value === 'script') {
-                    if (!allowScript) throw new Error('invalid script position')
+                    if (!allowScript) p.raise(`Unexpected tag <script>`, nameToken)
 
                     nodes.push(parseScript(p))
                     break
                 }
                 if (nameToken?.value === 'style') {
-                    if (!allowStyle) throw new Error('invalid style position')
+                    if (!allowStyle) p.raise(`Unexpected tag <style>`, nameToken)
 
                     nodes.push(parseStyle(p))
                     break
@@ -103,8 +105,10 @@ export function parseFragment(p, allowScript = false, allowStyle = false) {
                     nodes.push(parseEachBlock(p))
                     break
                 }
-
-                throw new Error(`unknown block ${nameToken?.value}`)
+                p.raise(
+                    `Unexpected block {#${nameToken?.value ?? ''}}, expected {#if} or {#each}`,
+                    nameToken
+                )
             case TokenTypes.braceL:
                 nodes.push(parseExpressionTag(p))
                 break
@@ -115,7 +119,7 @@ export function parseFragment(p, allowScript = false, allowStyle = false) {
         p.skipWhitespaces()
     }
 
-    return { type: 'Fragment', nodes }
+    return p.node({ type: 'Fragment', nodes }, start)
 }
 
 /**
@@ -138,5 +142,5 @@ function parseText(p) {
         data = data.trimEnd()
     }
 
-    return { type: 'Text', start: p.start, end: p.end, data }
+    return p.node({ type: 'Text', data }, p.start)
 }

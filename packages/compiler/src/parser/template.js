@@ -20,11 +20,12 @@ export function parseTemplate(p) {
 
     p.expectToken([TokenTypes.lteSlash])
     p.expectToken([TokenTypes.name])
-    const tagNameClose = p.value
+    const closeNameToken = p.token()
     p.skipWhitespaces()
     p.expectToken([TokenTypes.gte])
 
-    if (name !== tagNameClose) throw new Error('wrong closing tag')
-
-    return { type: 'Template', attributes, fragment, start, end: p.pos }
+    if (name !== closeNameToken.value) {
+        p.raise(`Expected closing tag </${name}>, found </${closeNameToken.value}>`, closeNameToken)
+    }
+    return p.node({ type: 'Template', attributes, fragment }, start)
 }
